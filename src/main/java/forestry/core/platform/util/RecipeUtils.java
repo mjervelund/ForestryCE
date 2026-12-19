@@ -133,13 +133,14 @@ public class RecipeUtils {
 
 	private static ItemStack getCraftingEquivalent(List<ItemStack> stockCopy, WorktableCraftingContainer originalMatrix, int slot, Level level, CraftingRecipe recipe, ItemStack expectedOutput) {
 		ItemStack originalStack = originalMatrix.getItem(slot);
-		CraftingInput input = originalMatrix.asCraftInput();
 
 		for (ItemStack stockStack : stockCopy) {
 			if (!stockStack.isEmpty()) {
 				ItemStack singleStockStack = stockStack.copy();
 				singleStockStack.setCount(1);
 				originalMatrix.setItem(slot, singleStockStack);
+				// inside the loop: the input must hold the swapped stack, not the old grid
+				CraftingInput input = originalMatrix.asCraftInput();
 
 				if (recipe.matches(input, level)) {
 					ItemStack output = recipe.assemble(input);
