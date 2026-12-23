@@ -17,6 +17,10 @@ import javax.annotation.Nullable;
  * runs exactly once per tick, on the holder, not once per member. The holder may be any member type, so
  * {@code BlockAlveary} and {@code FarmBlock} return this ticker for <em>every</em> member
  * {@code BlockEntityType}.
+ *
+ * <p>On the server a member that is not the holder takes itself off its chunk's ticker list
+ * ({@link MultiblockTileEntityForestry#sleepIfNotHolder}) and is put back when it becomes the holder, so a
+ * large farm costs one ticker and not one per block.
  */
 public final class MultiblockTicker {
 	private static final ServerTicker SERVER = new ServerTicker();
@@ -51,6 +55,9 @@ public final class MultiblockTicker {
 	private static final class ServerTicker implements BlockEntityTicker<BlockEntity> {
 		@Override
 		public void tick(Level level, BlockPos pos, BlockState state, BlockEntity be) {
+			if (be instanceof MultiblockTileEntityForestry<?> member && member.sleepIfNotHolder()) {
+				return;
+			}
 			MultiblockController controller = resolveHolderController(level, pos, be);
 			if (controller == null) {
 				return;

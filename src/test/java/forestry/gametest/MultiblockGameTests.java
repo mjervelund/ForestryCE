@@ -1,5 +1,7 @@
 package forestry.gametest;
 
+import forestry.api.core.multiblock.IFarmComponent;
+import forestry.core.platform.multiblock.MultiblockTileEntityForestry;
 import forestry.api.ForestryConstants;
 import forestry.api.core.multiblock.IMultiblockController;
 import forestry.api.core.multiblock.IMultiblockInventoryProbe;
@@ -100,6 +102,58 @@ public class MultiblockGameTests {
 	@ForestryGameTest(timeoutTicks = TIMEOUT)
 	public static void farmBridgeMergeConservesInventory(GameTestHelper helper) {
 		bridgeMerge(helper, MultiblockTestSupport::buildFarm, farmPart(), MultiblockTestSupport.FARM_INV_SIZE, 0);
+	}
+
+	// ===================== Ticker =====================
+
+	/**
+	 * Only the holder of an assembled machine keeps its ticker. When the holder is broken and the machine reforms
+	 * without that block's old block entity, the new holder has to have a ticker again.
+	 */
+	@ForestryGameTest(timeoutTicks = TIMEOUT)
+	public static void onlyHolderKeepsTicker(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Run run = new Run();
+		helper.startSequence()
+			.thenExecute(() -> {
+				placeFloor(helper);
+				run.members = MultiblockTestSupport.buildFarm(helper, BASE);
+			})
+			.thenExecuteAfter(5, () -> {
+				run.brokenPos = assertOnlyHolderTicks(helper, run.members);
+				run.brokenState = level.getBlockState(run.brokenPos);
+				level.destroyBlock(run.brokenPos, false);
+			})
+			.thenExecuteAfter(5, () -> {
+				for (BlockPos member : run.members) {
+					if (level.getBlockEntity(member) instanceof MultiblockTileEntityForestry<?> tile) {
+						boolean ticks = member.equals(tile.getAnchorPos()) || tile instanceof IFarmComponent.Active;
+						helper.assertTrue(tile.isTickerRemoved() != ticks, "ticker state wrong after the holder broke at " + member);
+					}
+				}
+				level.setBlockAndUpdate(run.brokenPos, run.brokenState);
+			})
+			.thenExecuteAfter(8, () -> assertOnlyHolderTicks(helper, run.members))
+			.thenSucceed();
+	}
+
+	private static BlockPos assertOnlyHolderTicks(GameTestHelper helper, List<BlockPos> members) {
+		ServerLevel level = helper.getLevel();
+		helper.assertTrue(MultiblockTestSupport.isAssembled(level, members.getFirst()), "structure is not assembled");
+		BlockPos holder = null;
+		for (BlockPos member : members) {
+			MultiblockTileEntityForestry<?> tile = (MultiblockTileEntityForestry<?>) level.getBlockEntity(member);
+			if (member.equals(tile.getAnchorPos())) {
+				holder = member;
+				helper.assertTrue(!tile.isTickerRemoved(), "the holder lost its ticker");
+			} else if (tile instanceof IFarmComponent.Active) {
+				helper.assertTrue(!tile.isTickerRemoved(), "the gearbox lost its ticker");
+			} else {
+				helper.assertTrue(tile.isTickerRemoved(), "a member that is not the holder still ticks at " + member);
+			}
+		}
+		helper.assertTrue(holder != null, "no holder");
+		return holder;
 	}
 
 	// ===================== shared scenarios =====================

@@ -8,6 +8,8 @@ import net.minecraft.world.level.storage.ValueInput;
 import com.mojang.authlib.GameProfile;
 import forestry.api.core.ILocationProvider;
 import forestry.api.core.ISpectacleBlock;
+import forestry.api.core.multiblock.IAlvearyComponent;
+import forestry.api.core.multiblock.IFarmComponent;
 import forestry.api.core.multiblock.IMultiblockComponent;
 import forestry.api.core.multiblock.IMultiblockLogic;
 import forestry.api.core.multiblock.MultiblockTileEntityBase;
@@ -21,8 +23,10 @@ import forestry.core.platform.util.NBTUtilForestry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.WorldlyContainer;
@@ -31,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import javax.annotation.Nullable;
@@ -53,6 +58,9 @@ public abstract class MultiblockTileEntityForestry<T extends IMultiblockLogic> e
 
 	@Nullable
 	private GameProfile owner;
+
+	/** True while this member is off its chunk's block entity ticker list, see {@link #sleepIfNotHolder}. */
+	private boolean tickerRemoved;
 
 	public MultiblockTileEntityForestry(BlockEntityType<?> tileEntityType, BlockPos pos, BlockState state, T multiblockLogic) {
 		super(tileEntityType, pos, state, multiblockLogic);
@@ -96,6 +104,57 @@ public abstract class MultiblockTileEntityForestry<T extends IMultiblockLogic> e
 	protected boolean isHolder() {
 		BlockPos anchor = getAnchorPos();
 		return anchor != null && anchor.equals(getBlockPos());
+	}
+
+	/* ===== Ticker (spec 7.1): only the holder needs one ===== */
+
+	/**
+	 * Takes this member off its chunk's block entity ticker list if it is not the holder, whose ticker is the only
+	 * one that does anything. {@link #setAnchorPos} puts it back once it becomes the holder. The few members that
+	 * do the machine's work (gearbox, alveary fan, ...) stay on the list although the holder drives them: monitoring
+	 * mods find running machines through their tickers.
+	 *
+	 * @return true if this member sleeps now, so there is nothing to tick
+	 */
+	boolean sleepIfNotHolder() {
+		if (isHolder() || this instanceof IFarmComponent.Active || this instanceof IAlvearyComponent.Active) {
+			return false;
+		}
+		LevelChunk chunk = getOwnChunk();
+		if (chunk != null) {
+			chunk.removeBlockEntityTicker(getBlockPos());
+			this.tickerRemoved = true;
+		}
+		return true;
+	}
+
+	@Override
+	public void setAnchorPos(@Nullable BlockPos anchorPos) {
+		super.setAnchorPos(anchorPos);
+		if (this.tickerRemoved && isHolder()) {
+			LevelChunk chunk = getOwnChunk();
+			if (chunk != null) {
+				chunk.updateBlockEntityTicker(this);
+			}
+			// Without a chunk this block entity is gone; one that is loaded again starts with a ticker
+			this.tickerRemoved = false;
+		}
+	}
+
+	/** True while this member is off its chunk's block entity ticker list because it is not the holder. */
+	public boolean isTickerRemoved() {
+		return this.tickerRemoved;
+	}
+
+	/** The loaded chunk that holds this block entity, or null on the client or if it is not in the world (anymore). */
+	@Nullable
+	private LevelChunk getOwnChunk() {
+		if (isRemoved() || !(this.level instanceof ServerLevel serverLevel)) {
+			return null;
+		}
+		BlockPos pos = getBlockPos();
+		LevelChunk chunk = serverLevel.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+		return chunk != null && chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK) == this ? chunk : null;
 	}
 
 	/** Seeds a freshly-created controller from this member's stashed payload (spec 6.4 and 10). */
