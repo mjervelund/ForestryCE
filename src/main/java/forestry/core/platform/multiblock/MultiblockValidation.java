@@ -320,6 +320,9 @@ public final class MultiblockValidation {
 			part.onMachineAssembled(controller, min, max);
 		}
 
+		// the members resolve to this controller from here on, so handlers taken from them before are stale
+		controller.invalidateMemberCapabilities();
+
 		MultiblockController.syncHolder(level, holderPos);
 	}
 

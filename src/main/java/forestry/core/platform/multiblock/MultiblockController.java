@@ -230,7 +230,23 @@ public abstract class MultiblockController implements IMultiblockController, Wor
 	}
 
 	public void setAssembled(boolean assembled) {
+		boolean deactivated = this.assembled && !assembled;
 		this.assembled = assembled;
+		if (deactivated) {
+			invalidateMemberCapabilities();
+		}
+	}
+
+	/**
+	 * Tells neighbours to look up the members' capabilities again. Handlers like the farm valve's tank and the
+	 * alveary's inventory belong to this controller and not to the block that exposes them, and a machine that is
+	 * broken and repaired gets a new controller while most of its blocks stay in place. Without this a pipe keeps
+	 * filling the tank of the discarded controller until the chunk reloads. A no-op on the client.
+	 */
+	public void invalidateMemberCapabilities() {
+		for (BlockPos pos : this.members) {
+			this.level.invalidateCapabilities(pos);
+		}
 	}
 
 	/* ===== Public IMultiblockController surface (spec 11) ===== */
