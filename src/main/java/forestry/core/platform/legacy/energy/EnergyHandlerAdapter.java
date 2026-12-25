@@ -6,7 +6,8 @@
 package forestry.core.platform.legacy.energy;
 
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+import forestry.core.platform.legacy.LegacyTransactions;
 
 @Deprecated(since = "1.21.9", forRemoval = true)
 class EnergyHandlerAdapter implements IEnergyStorage {
@@ -18,7 +19,7 @@ class EnergyHandlerAdapter implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             int inserted = handler.insert(toReceive, tx);
             if (!simulate) tx.commit();
             return inserted;
@@ -27,7 +28,7 @@ class EnergyHandlerAdapter implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             int extracted = handler.extract(toExtract, tx);
             if (!simulate) tx.commit();
             return extracted;
