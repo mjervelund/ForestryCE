@@ -2,9 +2,11 @@ package forestry.core.platform.legacy;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentMap;
 
 import org.slf4j.Logger;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +32,12 @@ import forestry.core.platform.legacy.items.IItemHandler;
  * ({@link SnapshotJournal#onRootCommit}). An aborted transaction, which is how the new API simulates,
  * therefore has no side effects. Repeated operations on the same slot (items) or fluid within one
  * transaction are simulated cumulatively; mixing insertion and extraction of the same slot or fluid
- * within one transaction is refused (returns 0).
+ * within one transaction is refused (returns 0), and so is inserting a second fluid while another one is
+ * pending: a simulation cannot tell whether both want the same empty tank.
+ * <p>
+ * The pending operations belong to the legacy handler, not to the capability lookup: every side of a tile and
+ * every lookup get the same adapter ({@link #of}). With one adapter each, two sides of a tank would both hand out
+ * its whole content in one transaction, or both accept a full tank of fluid that is lost on commit.
  * <p>
  * Container-backed item handlers do not need this: {@link LegacyCapabilities#items} maps them to
  * NeoForge's own transactional container wrappers.
@@ -38,7 +45,24 @@ import forestry.core.platform.legacy.items.IItemHandler;
 public final class DeferredResourceHandlers {
 	private static final Logger LOGGER = LogUtils.getLogger();
 
+	// Weak both ways: an adapter only has state inside a transaction, which holds on to it until it is closed.
+	private static final ConcurrentMap<IItemHandler, Items> ITEMS = new MapMaker().weakKeys().weakValues().makeMap();
+	private static final ConcurrentMap<IFluidHandler, Fluids> FLUIDS = new MapMaker().weakKeys().weakValues().makeMap();
+	private static final ConcurrentMap<IEnergyStorage, Energy> ENERGY = new MapMaker().weakKeys().weakValues().makeMap();
+
 	private DeferredResourceHandlers() {
+	}
+
+	public static Items of(IItemHandler handler) {
+		return ITEMS.computeIfAbsent(handler, Items::new);
+	}
+
+	public static Fluids of(IFluidHandler handler) {
+		return FLUIDS.computeIfAbsent(handler, Fluids::new);
+	}
+
+	public static Energy of(IEnergyStorage storage) {
+		return ENERGY.computeIfAbsent(storage, Energy::new);
 	}
 
 	private record Pending<R>(R resource, int inserted, int extracted) {
@@ -52,7 +76,7 @@ public final class DeferredResourceHandlers {
 		private final IItemHandler handler;
 		private Map<Integer, Pending<ItemResource>> pending = new HashMap<>();
 
-		public Items(IItemHandler handler) {
+		private Items(IItemHandler handler) {
 			this.handler = handler;
 		}
 
@@ -157,7 +181,7 @@ public final class DeferredResourceHandlers {
 		private final IFluidHandler handler;
 		private Map<FluidResource, Pending<FluidResource>> pending = new HashMap<>();
 
-		public Fluids(IFluidHandler handler) {
+		private Fluids(IFluidHandler handler) {
 			this.handler = handler;
 		}
 
@@ -197,6 +221,9 @@ public final class DeferredResourceHandlers {
 			TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
 			Pending<FluidResource> p = this.pending.get(resource);
 			if (p != null && p.extracted() > 0) {
+				return 0;
+			}
+			if (p == null && this.pending.values().stream().anyMatch(other -> other.inserted() > 0)) {
 				return 0;
 			}
 			int prior = p == null ? 0 : p.inserted();
@@ -261,7 +288,7 @@ public final class DeferredResourceHandlers {
 		private final IEnergyStorage storage;
 		private Pending<Void> pending = NONE;
 
-		public Energy(IEnergyStorage storage) {
+		private Energy(IEnergyStorage storage) {
 			this.storage = storage;
 		}
 

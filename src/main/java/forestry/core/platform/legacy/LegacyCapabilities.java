@@ -39,15 +39,15 @@ public final class LegacyCapabilities {
 		if (handler instanceof InvWrapper wrapper) {
 			return VanillaContainerWrapper.of(wrapper.getInv());
 		}
-		return new DeferredResourceHandlers.Items(handler);
+		return DeferredResourceHandlers.of(handler);
 	}
 
 	public static ResourceHandler<FluidResource> fluids(IFluidHandler handler) {
-		return new DeferredResourceHandlers.Fluids(handler);
+		return DeferredResourceHandlers.of(handler);
 	}
 
 	public static EnergyHandler energy(IEnergyStorage storage) {
-		return new DeferredResourceHandlers.Energy(storage);
+		return DeferredResourceHandlers.of(storage);
 	}
 
 	public static <T extends BlockEntity> void registerItems(RegisterCapabilitiesEvent event, BlockEntityType<T> type, BiFunction<T, Direction, IItemHandler> provider) {
