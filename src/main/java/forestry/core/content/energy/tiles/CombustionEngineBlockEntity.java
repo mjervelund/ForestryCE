@@ -52,6 +52,8 @@ public class CombustionEngineBlockEntity extends EngineBlockEntity implements Wo
 	private float outputMult = 1.0f;
 	private float efficiencyMult = 1.0f;
 	private float burnRate = 1.0f;
+	// the efficiency bonus of the coolant that is in use now
+	private float coolantMult = 0.0f;
 
 	public CombustionEngineBlockEntity(BlockPos pos, BlockState state) {
 		// Deviation from 1.20.1: the hint key was "engine_iron" there, which matches no key in
@@ -110,15 +112,18 @@ public class CombustionEngineBlockEntity extends EngineBlockEntity implements Wo
 		if (this.waterTank.isEmpty()) {
 			FluidStack fluidStack = this.coolantTank.drainInternal(BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE);
 			if (!fluidStack.isEmpty()) {
-				fluidStack.setAmount(determineCoolantTime(fluidStack));
+				fluidStack.setAmount((int) ((long) determineCoolantTime(fluidStack) * fluidStack.getAmount() / BUCKET_VOLUME));
 				this.waterTank.setCapacity(fluidStack.getAmount());
 				this.waterTank.setFluid(fluidStack);
-				if (water.getFluid() != fluidStack.getFluid()) {
-					removeEngineUpgrade(0, determineCoolantModifier(water) / 100f, 0);
-					applyEngineUpgrade(0, determineCoolantModifier(fluidStack) / 100f, 0);
-				}
 			}
+			updateCoolantModifier();
 		}
+	}
+
+	private void updateCoolantModifier() {
+		removeEngineUpgrade(0, this.coolantMult, 0);
+		this.coolantMult = determineCoolantModifier(this.waterTank.getFluid()) / 100f;
+		applyEngineUpgrade(0, this.coolantMult, 0);
 	}
 
 	@Override
@@ -147,7 +152,7 @@ public class CombustionEngineBlockEntity extends EngineBlockEntity implements Wo
 				} else {
 					this.currentOutput = 0;
 				}
-			} else if (this.fuelTank.getFluidAmount() >= BUCKET_VOLUME) {
+			} else if (this.burnTime <= 0 && this.fuelTank.getFluidAmount() >= BUCKET_VOLUME) {
 				FluidStack fuel = this.fuelTank.drainInternal(BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE).copy();
 				int time = determineBurnTime(fuel);
 				if (!fuel.isEmpty()) {
@@ -243,8 +248,7 @@ public class CombustionEngineBlockEntity extends EngineBlockEntity implements Wo
 				chipset.onLoad(this);
 			}
 		}
-		if (!this.waterTank.isEmpty())
-			applyEngineUpgrade(0, determineCoolantModifier(this.waterTank.getFluid()) / 100f, 0);
+		updateCoolantModifier();
 	}
 
 	/* NETWORK */
