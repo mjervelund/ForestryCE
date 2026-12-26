@@ -9,7 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+import forestry.core.platform.legacy.LegacyTransactions;
 
 @Deprecated(since = "1.21.9", forRemoval = true)
 class ItemResourceHandlerAdapter implements IItemHandler {
@@ -45,7 +46,7 @@ class ItemResourceHandlerAdapter implements IItemHandler {
         }
         // We have to limit to the max stack size, per the contract of extractItem
         amount = Math.min(amount, resource.getMaxStackSize());
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             int extracted = handler.extract(slot, resource, amount, tx);
             if (!simulate) {
                 tx.commit();

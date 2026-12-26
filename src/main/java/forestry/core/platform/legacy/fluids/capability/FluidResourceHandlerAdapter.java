@@ -10,7 +10,8 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+import forestry.core.platform.legacy.LegacyTransactions;
 
 @Deprecated(since = "1.21.9", forRemoval = true)
 class FluidResourceHandlerAdapter implements IFluidHandler {
@@ -45,7 +46,7 @@ class FluidResourceHandlerAdapter implements IFluidHandler {
         if (resource.isEmpty()) {
             return 0;
         }
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             int inserted = handler.insert(FluidResource.of(resource), resource.getAmount(), tx);
             if (action.execute()) {
                 tx.commit();
@@ -59,7 +60,7 @@ class FluidResourceHandlerAdapter implements IFluidHandler {
         if (resource.isEmpty()) {
             return FluidStack.EMPTY;
         }
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             int extracted = handler.extract(FluidResource.of(resource), resource.getAmount(), tx);
             if (action.execute()) {
                 tx.commit();
@@ -73,7 +74,7 @@ class FluidResourceHandlerAdapter implements IFluidHandler {
         if (maxDrain <= 0) {
             return FluidStack.EMPTY;
         }
-        try (var tx = Transaction.openRoot()) {
+        try (var tx = LegacyTransactions.open()) {
             var extracted = ResourceHandlerUtil.extractFirst(handler, fr -> true, maxDrain, tx);
             if (action.execute()) {
                 tx.commit();
