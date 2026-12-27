@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 /**
  * 26.x removed {@code EmptyIngredient.EMPTY} (vanilla ingredients can no longer be empty). Forestry recipes use an empty
  * ingredient for "no item" (fluid-only fermenter recipes, no fabricator plan, no carpenter box), so this custom
- * ingredient matches nothing and reports itself empty. Registered as {@code forestry:empty} in {@code CoreIngredientTypes}.
+ * ingredient matches the empty stack only and reports itself empty. Registered as {@code forestry:empty} in {@code CoreIngredientTypes}.
  */
 public final class EmptyIngredient implements ICustomIngredient {
 	public static final EmptyIngredient INSTANCE = new EmptyIngredient();
@@ -27,7 +27,8 @@ public final class EmptyIngredient implements ICustomIngredient {
 
 	@Override
 	public boolean test(ItemStack stack) {
-		return false;
+		// As the vanilla one did: a recipe without a plan is for a fabricator without a plan.
+		return stack.isEmpty();
 	}
 
 	@Override
