@@ -7,7 +7,9 @@ import net.minecraft.nbt.NbtOps;
 import forestry.core.engine.circuits.ISocketable;
 import forestry.core.platform.inventory.ItemHandlerInventoryManipulator;
 import forestry.core.platform.inventory.StandardStackFilters;
+import forestry.Forestry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -434,7 +436,7 @@ public abstract class InventoryUtil {
 	/**
 	 * The database has an inventory large enough that int must be used here instead of byte
 	 */
-	public static void readFromNBT(Container inventory, String name, CompoundTag compoundNBT) {
+	public static void readFromNBT(Container inventory, String name, CompoundTag compoundNBT, HolderLookup.Provider registries) {
 		if (!compoundNBT.contains(name)) {
 			return;
 		}
@@ -444,15 +446,15 @@ public abstract class InventoryUtil {
 		for (int j = 0; j < nbttaglist.size(); ++j) {
 			CompoundTag compoundNBT2 = nbttaglist.getCompoundOrEmpty(j);
 			int index = compoundNBT2.getIntOr("Slot", 0);
-			inventory.setItem(index, deserializeItemStack(compoundNBT2));
+			inventory.setItem(index, deserializeItemStack(compoundNBT2, registries));
 		}
 	}
 
-	public static void writeToNBT(Container inventory, String name, CompoundTag compoundNBT) {
+	public static void writeToNBT(Container inventory, String name, CompoundTag compoundNBT, HolderLookup.Provider registries) {
 		ListTag nbttaglist = new ListTag();
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			if (!inventory.getItem(i).isEmpty()) {
-				CompoundTag compoundNBT2 = serializeItemStack(inventory.getItem(i));
+				CompoundTag compoundNBT2 = serializeItemStack(inventory.getItem(i), registries);
 				compoundNBT2.putInt("Slot", i);
 				nbttaglist.add(compoundNBT2);
 			}
@@ -460,14 +462,14 @@ public abstract class InventoryUtil {
 		compoundNBT.put(name, nbttaglist);
 	}
 
-	public static ItemStack deserializeItemStack(CompoundTag nbt) {
-		DataResult<ItemStack> result = ItemStack.CODEC.parse(NbtOps.INSTANCE, nbt);
+	public static ItemStack deserializeItemStack(CompoundTag nbt, HolderLookup.Provider registries) {
+		DataResult<ItemStack> result = ItemStack.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), nbt);
 		return result.result().orElse(ItemStack.EMPTY);
 	}
 
-	public static CompoundTag serializeItemStack(ItemStack stack) {
-		DataResult<net.minecraft.nbt.Tag> result = ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, stack);
-		return result.result()
+	public static CompoundTag serializeItemStack(ItemStack stack, HolderLookup.Provider registries) {
+		DataResult<net.minecraft.nbt.Tag> result = ItemStack.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), stack);
+		return result.resultOrPartial(error -> Forestry.LOGGER.error("Failed to save item {}: {}", stack, error))
 			.filter(CompoundTag.class::isInstance)
 			.map(CompoundTag.class::cast)
 			.orElseGet(CompoundTag::new);
