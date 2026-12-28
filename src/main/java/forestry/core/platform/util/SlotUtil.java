@@ -187,7 +187,8 @@ public abstract class SlotUtil {
 		for (int slotIndex = start; !stackToShift.isEmpty() && slotIndex < start + count; slotIndex++) {
 			Slot slot = inventorySlots.get(slotIndex);
 			ItemStack stackInSlot = slot.getItem();
-			if (stackInSlot.isEmpty()) {
+			// a locked slot is empty when the opened item has left it: it would take the stack without keeping it
+			if (stackInSlot.isEmpty() && slot.mayPlace(stackToShift)) {
 				int max = Math.min(stackToShift.getMaxStackSize(), slot.getMaxStackSize());
 				stackInSlot = stackToShift.copy();
 				stackInSlot.setCount(Math.min(stackToShift.getCount(), max));

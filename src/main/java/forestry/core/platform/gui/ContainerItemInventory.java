@@ -38,7 +38,9 @@ public abstract class ContainerItemInventory<I extends ItemInventory> extends Co
 
 	@Override
 	public final boolean stillValid(Player PlayerEntity) {
-		return this.inventory.stillValid(PlayerEntity);
+		// Once the item is no longer in a hand its contents went with it: what is taken out here would exist twice.
+		// The client gets the item's id only after the screen, so it leaves the check to the server.
+		return (PlayerEntity.level().isClientSide() || this.inventory.isParentInHand()) && this.inventory.stillValid(PlayerEntity);
 	}
 
 	@Override
