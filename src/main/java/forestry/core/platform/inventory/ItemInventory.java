@@ -139,6 +139,10 @@ public abstract class ItemInventory implements Container, IFilterSlotDelegate {
 		return null;
 	}
 
+	public boolean isParentInHand() {
+		return getHand() != null;
+	}
+
 	protected boolean isSameItemInventory(ItemStack base, ItemStack comparison) {
 		if (base.isEmpty() || comparison.isEmpty()) {
 			return false;
