@@ -25,11 +25,19 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+
+import javax.annotation.Nullable;
 
 public class WorktableMenu extends ContainerTile<WorktableTile> implements IContainerCrafting, IGuiSelectable {
 	private final WorktableCraftingContainer craftMatrix = new WorktableCraftingContainer(this);
 	private long lastMemoryUpdate;
 	private boolean craftMatrixChanged = false;
+	@Nullable
+	private MemorizedRecipe shownRecipe;
+	@Nullable
+	private RecipeHolder<CraftingRecipe> shownChoice;
 
 	public static WorktableMenu fromNetwork(int windowId, Inventory playerInv, FriendlyByteBuf extraData) {
 		WorktableTile worktable = TileUtil.getTile(playerInv.player.level(), extraData.readBlockPos(), WorktableTile.class);
@@ -67,8 +75,17 @@ public class WorktableMenu extends ContainerTile<WorktableTile> implements ICont
 	@Override
 	public void broadcastChanges() {
 		if (this.craftMatrixChanged) {
-            this.craftMatrixChanged = false;
-            this.tile.setCurrentRecipe(this.craftMatrix);
+			// others at this worktable change the same grid
+			updateCraftMatrix();
+			this.craftMatrixChanged = false;
+			this.tile.setCurrentRecipe(this.craftMatrix);
+			markShown();
+			sendPacketToListeners(new PacketWorktableRecipeUpdate(this.tile));
+		} else if (this.shownRecipe != this.tile.getCurrentRecipe() || this.shownRecipe != null && this.shownChoice != this.shownRecipe.getSelectedRecipe()) {
+			// somebody else chose this recipe
+			markShown();
+			updateCraftMatrix();
+			this.craftMatrixChanged = false;
 			sendPacketToListeners(new PacketWorktableRecipeUpdate(this.tile));
 		}
 
@@ -78,6 +95,11 @@ public class WorktableMenu extends ContainerTile<WorktableTile> implements ICont
             this.lastMemoryUpdate = this.tile.getMemory().getLastUpdate();
 			sendPacketToListeners(new PacketWorktableMemoryUpdate(this.tile));
 		}
+	}
+
+	private void markShown() {
+		this.shownRecipe = this.tile.getCurrentRecipe();
+		this.shownChoice = this.shownRecipe == null ? null : this.shownRecipe.getSelectedRecipe();
 	}
 
 	public void updateCraftMatrix() {
