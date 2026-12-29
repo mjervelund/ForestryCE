@@ -1,5 +1,6 @@
 package forestry.core.platform.util;
 
+import forestry.Forestry;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtOps;
@@ -93,7 +94,9 @@ public abstract class NBTUtilForestry {
 	}
 
 	public static ItemStack parseStack(HolderLookup.Provider registries, Tag tag) {
-		return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);
+		// Whatever can be read, e.g. a shulker box without the one item in it that is unknown
+		return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag)
+			.resultOrPartial(error -> Forestry.LOGGER.error("Stored item can't be read, or only in part: {}: {}", tag, error)).orElse(ItemStack.EMPTY);
 	}
 
 	public static CompoundTag saveFluid(HolderLookup.Provider registries, FluidStack fluid) {

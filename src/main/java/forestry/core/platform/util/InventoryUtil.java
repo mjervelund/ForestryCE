@@ -22,6 +22,8 @@ import net.minecraft.world.level.Level;
 import forestry.core.platform.legacy.items.IItemHandler;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 public abstract class InventoryUtil {
@@ -443,10 +445,31 @@ public abstract class InventoryUtil {
 
 		ListTag nbttaglist = compoundNBT.getListOrEmpty(name);
 
+		// Stacks without a usable slot number go to the first free slot, once all others have theirs
+		List<ItemStack> homeless = new ArrayList<>();
+		BitSet used = new BitSet();
 		for (int j = 0; j < nbttaglist.size(); ++j) {
 			CompoundTag compoundNBT2 = nbttaglist.getCompoundOrEmpty(j);
-			int index = compoundNBT2.getIntOr("Slot", 0);
-			inventory.setItem(index, deserializeItemStack(compoundNBT2, registries));
+			ItemStack stack = deserializeItemStack(compoundNBT2, registries);
+			int index = compoundNBT2.getIntOr("Slot", -1);
+			// Not whether the slot is empty: this is also used to update an inventory that has contents already
+			if (index >= 0 && index < inventory.getContainerSize() && !used.get(index)) {
+				inventory.setItem(index, stack);
+				used.set(index);
+			} else if (!stack.isEmpty()) {
+				homeless.add(stack);
+			}
+		}
+		int free = 0;
+		for (ItemStack stack : homeless) {
+			while (free < inventory.getContainerSize() && (used.get(free) || !inventory.getItem(free).isEmpty())) {
+				free++;
+			}
+			if (free == inventory.getContainerSize()) {
+				Forestry.LOGGER.error("No room for stored item {}, its slot number is not valid", stack);
+			} else {
+				inventory.setItem(free, stack);
+			}
 		}
 	}
 
@@ -464,7 +487,8 @@ public abstract class InventoryUtil {
 
 	public static ItemStack deserializeItemStack(CompoundTag nbt, HolderLookup.Provider registries) {
 		DataResult<ItemStack> result = ItemStack.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), nbt);
-		return result.result().orElse(ItemStack.EMPTY);
+		// Whatever can be read, e.g. a shulker box without the one item in it that is unknown
+		return result.resultOrPartial(error -> Forestry.LOGGER.error("Stored item can't be read, or only in part: {}: {}", nbt, error)).orElse(ItemStack.EMPTY);
 	}
 
 	public static CompoundTag serializeItemStack(ItemStack stack, HolderLookup.Provider registries) {
