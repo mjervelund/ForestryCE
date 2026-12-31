@@ -209,6 +209,15 @@ public class TradeStation implements ITradeStation {
 			}
 		}
 
+		// Goods and surplus travel in one letter
+		while (ordersToFillCount > 0 && !fitsOneLetter(ordersToFillCount, letter.getAttachments())) {
+			ordersToFillCount--;
+		}
+
+		if (ordersToFillCount <= 0) {
+			return EnumTradeStationState.INSUFFICIENT_BUFFER;
+		}
+
 		// Prepare the letter
 		ILetter mail = new Letter(this.address, letter.getSender());
 		mail.setText(Component.translatable("for.gui.mail.order.attached").getString());
@@ -406,6 +415,19 @@ public class TradeStation implements ITradeStation {
 				remaining -= this.inventory.removeItem(slot, remaining).getCount();
 			}
 		}
+	}
+
+	// What does not fit into the attachment slots of a letter ends up in its postage slots and is destroyed with the stamps
+	private boolean fitsOneLetter(int orders, NonNullList<ItemStack> attachments) {
+		InventoryAdapter test = new InventoryAdapter(Letter.SLOT_ATTACHMENT_COUNT, "test");
+
+		for (int i = 0; i < orders; i++) {
+			if (!InventoryUtil.tryAddStack(test, this.inventory.getItem(SLOT_TRADEGOOD).copy(), true)) {
+				return false;
+			}
+		}
+
+		return InventoryUtil.tryAddStacksCopy(test, getSurplusAttachments(orders, attachments), 0, Letter.SLOT_ATTACHMENT_COUNT, true);
 	}
 
 	private NonNullList<ItemStack> getSurplusAttachments(int filled, NonNullList<ItemStack> attachments) {
