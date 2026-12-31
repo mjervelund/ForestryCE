@@ -181,7 +181,7 @@ public class PostOffice extends SavedData implements IPostOffice {
 			state = carrier.deliverLetter(world, this, address, itemstack, doLodge);
 		}
 
-		if (!state.isOk()) {
+		if (!state.isOk() || !doLodge) {
 			return state;
 		}
 

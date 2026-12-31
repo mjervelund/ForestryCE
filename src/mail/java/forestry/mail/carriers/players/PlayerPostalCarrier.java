@@ -41,7 +41,15 @@ public class PlayerPostalCarrier implements IPostalCarrier {
 
 	@Override
 	public IPostalState deliverLetter(ServerLevel level, IPostOffice office, IMailAddress recipient, ItemStack letterStack, boolean doDeliver) {
-		POBox pobox = POBoxRegistry.getOrCreate(level).getOrCreatePOBox(recipient);
+		POBoxRegistry registry = POBoxRegistry.getOrCreate(level);
+
+		if (!doDeliver) {
+			// A box that does not exist yet is created empty by the delivery
+			POBox existing = registry.getPOBox(recipient);
+			return existing == null || existing.canStoreLetter(letterStack) ? EnumDeliveryState.OK : EnumDeliveryState.MAILBOX_FULL;
+		}
+
+		POBox pobox = registry.getOrCreatePOBox(recipient);
 
 		if (!pobox.storeLetter(letterStack.copy())) {
 			return EnumDeliveryState.MAILBOX_FULL;
