@@ -37,7 +37,11 @@ import forestry.api.ForestryConstants;
 public class ForestryGameTests {
 	public static final String MOD_ID = "forestrygametest";
 	private static final Type ANNOTATION = Type.getType(ForestryGameTest.class);
-	private static final Identifier EMPTY_STRUCTURE = Identifier.withDefaultNamespace("empty");
+	/**
+	 * 16x12x16 of air, the arena the tests were written for. {@code minecraft:empty} is a single block: the tests then stand 6 blocks apart,
+	 * build into each other and count each other's dropped items.
+	 */
+	private static final Identifier EMPTY_STRUCTURE = ForestryConstants.forestry("empty");
 
 	private record TestMethod(Identifier id, Method method, int timeoutTicks) {}
 
