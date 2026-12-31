@@ -97,6 +97,27 @@ public class MultiblockGameTests {
 		breakAll(helper, MultiblockTestSupport::buildFarm, MultiblockTestSupport.FARM_INV_SIZE, 0);
 	}
 
+	/** Two farms with items in both, joined by one block and loaded again while joined: each item is there once. */
+	@ForestryGameTest(timeoutTicks = TIMEOUT)
+	public static void joinedFarmsKeepBothInventoriesOverReload(GameTestHelper helper) {
+		joinedFarms(helper, false);
+	}
+
+	/** Two farms with items in both, joined by one block and then broken: each item drops once. */
+	@ForestryGameTest(timeoutTicks = TIMEOUT)
+	public static void joinedFarmsDropBothInventoriesOnce(GameTestHelper helper) {
+		joinedFarms(helper, true);
+	}
+
+	/** The tests count dropped items around their machines, so the next test has to be further away than they look. */
+	@ForestryGameTest
+	public static void arenaHoldsTheWholeTest(GameTestHelper helper) {
+		AABB arena = helper.getBounds();
+		helper.assertTrue(arena.getXsize() >= 16 && arena.getZsize() >= 16,
+			"the arena is " + arena.getXsize() + " x " + arena.getZsize() + " blocks, tests build on 16 x 16");
+		helper.succeed();
+	}
+
 	@ForestryGameTest(timeoutTicks = TIMEOUT)
 	public static void farmBridgeMergeConservesInventory(GameTestHelper helper) {
 		bridgeMerge(helper, MultiblockTestSupport::buildFarm, farmPart(), MultiblockTestSupport.FARM_INV_SIZE, 0);
@@ -259,6 +280,43 @@ public class MultiblockGameTests {
 				helper.assertTrue(kept + dropped == expected,
 					"non-conservation on bridge merge: expected " + expected + " kept+dropped across all controllers, got kept="
 						+ kept + " dropped=" + dropped + (kept + dropped < expected ? " (SILENT LOSS)" : " (DUPE)"));
+			})
+			.thenSucceed();
+	}
+
+	private static void joinedFarms(GameTestHelper helper, boolean breakThem) {
+		ServerLevel level = helper.getLevel();
+		BlockPos bridge = helper.absolutePos(new BlockPos(6, 1, 3));
+		Run run = new Run();
+		int expected = 2 * trackedStack().getCount();
+		helper.startSequence()
+			.thenExecute(() -> {
+				placeFloor(helper);
+				run.membersLow = MultiblockTestSupport.buildFarm(helper, new BlockPos(3, 1, 3));
+				run.membersHigh = MultiblockTestSupport.buildFarm(helper, new BlockPos(7, 1, 3));
+			})
+			.thenExecuteAfter(6, () -> {
+				run.members = union(run.membersLow, run.membersHigh);
+				MultiblockTestSupport.insertItem(level, run.membersLow, MultiblockTestSupport.FARM_INV_SIZE, 0, trackedStack());
+				MultiblockTestSupport.insertItem(level, run.membersHigh, MultiblockTestSupport.FARM_INV_SIZE, 0, trackedStack());
+				run.box = MultiblockTestSupport.dropBox(run.members);
+				run.dropsBefore = MultiblockTestSupport.itemEntityIds(level, run.box);
+				level.setBlockAndUpdate(bridge, farmPart());
+			})
+			.thenExecuteAfter(8, () -> {
+				List<BlockPos> joined = union(run.members, List.of(bridge));
+				if (breakThem) {
+					joined.forEach(pos -> level.destroyBlock(pos, false));
+				} else {
+					MultiblockTestSupport.reloadInPlace(level, joined);
+				}
+			})
+			.thenExecuteAfter(8, () -> level.setBlockAndUpdate(bridge, Blocks.AIR.defaultBlockState()))
+			.thenExecuteAfter(8, () -> {
+				int kept = MultiblockTestSupport.keptAcross(level, run.members, trackedStack().getItem());
+				int dropped = MultiblockTestSupport.newDropCount(level, run.box, run.dropsBefore, trackedStack().getItem());
+				helper.assertTrue(kept == (breakThem ? 0 : expected) && dropped == (breakThem ? expected : 0),
+					"two joined farms held " + expected + " items: kept=" + kept + " dropped=" + dropped);
 			})
 			.thenSucceed();
 	}
