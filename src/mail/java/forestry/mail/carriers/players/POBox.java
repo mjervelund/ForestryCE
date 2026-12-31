@@ -63,7 +63,16 @@ public class POBox implements Container, IWatchable, INbtReadable, INbtWritable 
 		return compoundNBT;
 	}
 
-	public boolean storeLetter(ItemStack stack) {
+	/**
+	 * @return whether {@link #storeLetter} would take this letter. Changes neither the box nor the letter.
+	 */
+	public boolean canStoreLetter(ItemStack stack) {
+		ItemStack delivered = stack.copy();
+		markDelivered(delivered);
+		return InventoryUtil.tryAddStack(this.letters, delivered, true, false);
+	}
+
+	private static void markDelivered(ItemStack stack) {
 		ILetter letter = LetterUtils.getLetter(stack);
 		Preconditions.checkNotNull(letter, "Letter stack must be a valid letter");
 
@@ -71,6 +80,10 @@ public class POBox implements Container, IWatchable, INbtReadable, INbtWritable 
 		letter.setProcessed(true);
 		letter.invalidatePostage();
 		LetterUtils.setLetterData(stack, letter);
+	}
+
+	public boolean storeLetter(ItemStack stack) {
+		markDelivered(stack);
 
 		this.setDirty();
 

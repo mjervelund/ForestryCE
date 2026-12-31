@@ -65,6 +65,15 @@ public final class DeferredResourceHandlers {
 		return ENERGY.computeIfAbsent(storage, Energy::new);
 	}
 
+	/**
+	 * An item handler that can refuse on commit what it accepted while simulating, because the simulation cannot see
+	 * everything (two mailboxes sending to the same nearly full PO box in one transaction). Whoever inserted the items
+	 * has given them up by then, so the handler has to keep them in the world.
+	 */
+	public interface RefusedItems {
+		void onRefused(ItemStack stack);
+	}
+
 	private record Pending<R>(R resource, int inserted, int extracted) {
 	}
 
@@ -164,7 +173,9 @@ public final class DeferredResourceHandlers {
 			ops.forEach((index, op) -> {
 				if (op.inserted() > 0) {
 					ItemStack remainder = this.handler.insertItem(index, op.resource().toStack(op.inserted()), false);
-					if (!remainder.isEmpty()) {
+					if (!remainder.isEmpty() && this.handler instanceof RefusedItems refused) {
+						refused.onRefused(remainder);
+					} else if (!remainder.isEmpty()) {
 						LOGGER.warn("Legacy item handler {} accepted fewer items on commit than simulated: {} lost", this.handler, remainder);
 					}
 				} else if (op.extracted() > 0) {
