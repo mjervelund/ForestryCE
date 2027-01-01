@@ -96,7 +96,9 @@ public class WorktableTile extends TileBase implements ICrafterWorktable {
 	@Override
 	public ItemStack getResult(CraftingContainer inventory, Level level) {
 		if (this.currentRecipe != null) {
-			return this.currentRecipe.getCraftingResult(inventory.asCraftInput(), level);
+			// The recipe's own grid: that is what craftRecipe pays for. The grid of a menu can differ from it, when somebody else
+			// at this worktable chose another recipe or the grid changed in this tick.
+			return this.currentRecipe.getCraftingResult(this.currentRecipe.getCraftMatrix().asCraftInput(), level);
 		}
 		return ItemStack.EMPTY;
 	}
