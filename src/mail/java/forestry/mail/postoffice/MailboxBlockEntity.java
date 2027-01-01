@@ -5,6 +5,7 @@ import forestry.api.mail.ILetter;
 import forestry.api.mail.IMailAddress;
 import forestry.api.mail.IPostalState;
 import forestry.core.platform.inventory.InventoryAdapter;
+import forestry.core.platform.legacy.DeferredResourceHandlers;
 import forestry.core.platform.tile.TileBase;
 import forestry.mail.letters.LetterUtils;
 import forestry.mail.letters.MailAddress;
@@ -23,12 +24,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import forestry.core.platform.legacy.items.IItemHandler;
 
 public class MailboxBlockEntity extends TileBase {
 	// virtual slot for mail, successful insertion immediately sends one letter
-	private final IItemHandler automatedMailHandler = new IItemHandler() {
+	private final IItemHandler automatedMailHandler = new AutomatedMailHandler();
+
+	private class AutomatedMailHandler implements IItemHandler, DeferredResourceHandlers.RefusedItems {
 		@Override
 		public int getSlots() {
 			return 1;
@@ -45,10 +49,8 @@ public class MailboxBlockEntity extends TileBase {
 				return stack;
 			}
 
-			if (!simulate) {
-				if (!(MailboxBlockEntity.this.level instanceof ServerLevel) || !tryDispatchLetter(stack.copyWithCount(1)).isOk()) {
-					return stack;
-				}
+			if (!(MailboxBlockEntity.this.level instanceof ServerLevel) || !tryDispatchLetter(stack.copyWithCount(1), !simulate).isOk()) {
+				return stack;
 			}
 
 			return stack.getCount() == 1 ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - 1);
@@ -73,7 +75,12 @@ public class MailboxBlockEntity extends TileBase {
 			ILetter letter = LetterUtils.getLetter(stack);
 			return letter != null && letter.isMailable() && letter.isPostPaid();
 		}
-	};
+
+		@Override
+		public void onRefused(ItemStack stack) {
+			Block.popResource(MailboxBlockEntity.this.level, MailboxBlockEntity.this.worldPosition, stack);
+		}
+	}
 
 	public MailboxBlockEntity(BlockPos pos, BlockState state) {
 		super(MailBlockEntities.MAILBOX.tileType(), pos, state);
@@ -90,7 +97,7 @@ public class MailboxBlockEntity extends TileBase {
 		ItemStack heldItem = player.getItemInHand(player.getUsedItemHand());
 		// Handle letter sending
 		if (LetterUtils.isLetter(heldItem)) {
-			IPostalState result = this.tryDispatchLetter(heldItem);
+			IPostalState result = this.tryDispatchLetter(heldItem, true);
 			if (!result.isOk()) {
 				player.sendSystemMessage(result.getDescription());
 			} else {
@@ -115,14 +122,14 @@ public class MailboxBlockEntity extends TileBase {
 		return POBoxRegistry.getOrCreate((ServerLevel) world).getOrCreatePOBox(address);
 	}
 
-	private IPostalState tryDispatchLetter(ItemStack letterStack) {
+	private IPostalState tryDispatchLetter(ItemStack letterStack, boolean doLodge) {
 		ILetter letter = LetterUtils.getLetter(letterStack);
 		IPostalState result;
 
 		if (letter != null) {
 			//this is only called after !world.isRemote has been checked, so I believe the cast is OK
 			ServerLevel world = (ServerLevel) this.level;
-			result = PostOffice.getOrCreate(world).lodgeLetter(world, letterStack, true);
+			result = PostOffice.getOrCreate(world).lodgeLetter(world, letterStack, doLodge);
 		} else {
 			result = EnumDeliveryState.NOT_MAILABLE;
 		}

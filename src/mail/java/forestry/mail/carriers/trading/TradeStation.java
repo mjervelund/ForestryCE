@@ -170,7 +170,7 @@ public class TradeStation implements ITradeStation {
 	/* ILETTERHANDLER */
 	@Override
 	public IPostalState handleLetter(ServerLevel world, IMailAddress recipient, ItemStack letterstack, boolean doLodge) {
-		boolean sendOwnerNotice = doLodge && this.owner != null;
+		boolean sendOwnerNotice = this.owner != null;
 
 		ILetter letter = LetterUtils.getLetter(letterstack);
 
@@ -240,6 +240,10 @@ public class TradeStation implements ITradeStation {
 			return new ResponseNotMailable(responseState);
 		}
 
+		if (!doLodge) {
+			return EnumDeliveryState.OK;
+		}
+
 		// Store received items
 		for (int i = 0; i < ordersToFillCount; i++) {
 			for (ItemStack stack : InventoryUtil.getStacks(this.inventory, SLOT_EXCHANGE_1, SLOT_EXCHANGE_COUNT)) {
@@ -275,7 +279,7 @@ public class TradeStation implements ITradeStation {
 
 			ItemStack confirmstack = LetterUtils.createLetterStack(confirm);
 
-			PostOffice.getOrCreate(world).lodgeLetter(world, confirmstack, doLodge);
+			PostOffice.getOrCreate(world).lodgeLetter(world, confirmstack, true);
 
 			removePaper();
 			removeStamps(List.of(MailItems.STAMPS.stack(EnumStampDefinition.P_1, 1)));
