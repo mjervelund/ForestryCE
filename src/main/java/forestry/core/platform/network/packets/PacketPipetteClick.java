@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public record PacketPipetteClick(int slot) implements CustomPacketPayload {
 	public static void handle(PacketPipetteClick msg, ServerPlayer player) {
-		if (player.containerMenu instanceof IContainerLiquidTanks tanksMenu) {
+		if (player.containerMenu instanceof IContainerLiquidTanks tanksMenu && player.containerMenu.stillValid(player)) {
 			tanksMenu.handlePipetteClick(msg.slot(), player);
 		}
 	}

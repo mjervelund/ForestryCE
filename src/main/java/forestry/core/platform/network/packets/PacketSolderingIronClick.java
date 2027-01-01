@@ -22,7 +22,7 @@ public record PacketSolderingIronClick(int slot) implements CustomPacketPayload 
 	}
 
 	public static void handle(PacketSolderingIronClick msg, ServerPlayer player) {
-		if (player.containerMenu instanceof IContainerSocketed socketMenu) {
+		if (player.containerMenu instanceof IContainerSocketed socketMenu && player.containerMenu.stillValid(player)) {
 			ItemStack itemstack = player.containerMenu.getCarried();
 
 			socketMenu.handleSolderingIronClickServer(msg.slot(), player, itemstack);

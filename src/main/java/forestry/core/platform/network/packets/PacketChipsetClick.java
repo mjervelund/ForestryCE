@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 
 public record PacketChipsetClick(int slot) implements CustomPacketPayload {
 	public static void handle(PacketChipsetClick msg, ServerPlayer player) {
-		if (player.containerMenu instanceof IContainerSocketed socketMenu) {
+		if (player.containerMenu instanceof IContainerSocketed socketMenu && player.containerMenu.stillValid(player)) {
 			ItemStack itemstack = player.containerMenu.getCarried();
 			// todo replace check with tag
 			if (itemstack.getItem() instanceof ItemCircuitBoard) {
